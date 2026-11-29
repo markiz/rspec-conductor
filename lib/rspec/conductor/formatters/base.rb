@@ -23,15 +23,15 @@ module RSpec
           puts "#{colorize("#{suite_run.examples_passed} passed", :green)}, #{colorize("#{suite_run.examples_failed} failed", :red)}, #{colorize("#{suite_run.examples_pending} pending", :yellow)}"
           puts colorize("Worker crashes: #{suite_run.worker_crashes}", :red) if suite_run.worker_crashes.positive?
 
-          if suite_run.errors.any?
+          if suite_run.failures.any?
             puts "\nFailures:\n\n"
-            suite_run.errors.each_with_index do |error, i|
-              puts "  #{i + 1}) #{error[:description]}"
-              puts colorize("     #{error[:message]}", :red) if error[:message]
-              puts colorize("     #{error[:location]}", :cyan) if error[:location]
-              if error[:backtrace]&.any?
+            suite_run.failures.each_with_index do |failure, i|
+              puts "  #{i + 1}) #{failure.description}"
+              puts colorize("     #{failure.message}", :red) if failure.message
+              puts colorize("     #{failure.location}", :cyan) if failure.location
+              if failure.backtrace&.any?
                 puts "     Backtrace:"
-                error[:backtrace].each { |line| puts "       #{line}" }
+                failure.backtrace.each { |line| puts "       #{line}" }
               end
               puts
             end
@@ -41,7 +41,7 @@ module RSpec
           puts "Total runtime: #{suite_run.total_runtime.round(2)}s"
           puts "Suite: #{success ? colorize("PASSED", :green) : colorize("FAILED", :red)}"
 
-          locations = suite_run.errors.map { |e| e[:location] }.compact
+          locations = suite_run.failures.map(&:location).compact
           if locations.any?
             puts ""
             puts "To rerun failed examples:"

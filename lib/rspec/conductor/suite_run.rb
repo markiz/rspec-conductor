@@ -3,14 +3,16 @@
 module RSpec
   module Conductor
     class SuiteRun
-      attr_accessor :examples_passed, :examples_failed, :examples_pending, :worker_crashes, :errors, :started_at, :spec_files_total, :spec_files_processed, :example_stats
+      Failure = Struct.new(:description, :location, :message, :exception_class, :backtrace, keyword_init: true)
+
+      attr_accessor :examples_passed, :examples_failed, :examples_pending, :worker_crashes, :failures, :started_at, :spec_files_total, :spec_files_processed, :example_stats
 
       def initialize
         @examples_passed = 0
         @examples_failed = 0
         @examples_pending = 0
         @worker_crashes = 0
-        @errors = []
+        @failures = []
         @started_at = Time.now
         @specs_started_at = nil
         @specs_completed_at = nil
@@ -20,7 +22,7 @@ module RSpec
       end
 
       def success?
-        @examples_failed.zero? && @errors.empty? && @worker_crashes.zero? && @spec_files_total == @spec_files_processed
+        @examples_failed.zero? && @failures.empty? && @worker_crashes.zero? && @spec_files_total == @spec_files_processed
       end
 
       def example_passed(message)
@@ -31,7 +33,13 @@ module RSpec
       def example_failed(message)
         @example_stats << message.slice(:id, :location, :run_time, :description).merge(status: "failed")
         @examples_failed += 1
-        @errors << message
+        @failures << Failure.new(
+          description: message[:description],
+          location: message[:location],
+          message: message[:message],
+          exception_class: message[:exception_class],
+          backtrace: message[:backtrace]
+        )
       end
 
       def example_pending(message)
@@ -52,14 +60,18 @@ module RSpec
       end
 
       def spec_file_error(message)
-        @errors << message.merge(description: "Spec file crashed with error: #{message[:error_class]}:#{message[:error_message]}", location: message[:file])
+        @failures << Failure.new(
+          description: "Spec file crashed with error: #{message[:error_class]}:#{message[:error_message]}",
+          location: message[:file],
+          backtrace: message[:backtrace]
+        )
       end
 
       def non_example_exception(message)
-        @errors << {
+        @failures << Failure.new(
           description: [message[:context_description], message[:exception_class], message[:message]].compact.join(": "),
           backtrace: message[:backtrace]
-        }
+        )
       end
 
       def spec_file_processed_percentage
@@ -69,7 +81,10 @@ module RSpec
       end
 
       def worker_crashed(message)
-        @errors << { description: "Worker #{message[:number]} crashed during spec execution with exit status #{message[:status]} / signal #{message[:signal]}", location: message[:file] }
+        @failures << Failure.new(
+          description: "Worker #{message[:number]} crashed during spec execution with exit status #{message[:status]} / signal #{message[:signal]}",
+          location: message[:file]
+        )
         @worker_crashes += 1
       end
 

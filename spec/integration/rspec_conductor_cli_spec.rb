@@ -252,6 +252,15 @@ describe "rspec-conductor executable" do
       expect_output: [/Failures:.*broken_spec\.rb/m, /Failures:.*(?:syntax error|SyntaxError)/m, /rspec .*broken_spec\.rb/]
     },
     {
+      name: "spec file load error in the fancy formatter",
+      specs: {
+        "boom_spec.rb" => 'raise "boom while loading"'
+      },
+      args: ["-w", "1", "--formatter", "fancy"],
+      expect_exit: 1,
+      expect_output: ["Most recent failure:", "Spec file crashed with error: RuntimeError:boom while loading", "boom_spec.rb", "Suite: FAILED"]
+    },
+    {
       name: "exit! in a spec file",
       specs: {
         "exit_spec.rb" => 'RSpec.describe("Exit") { it("exits immediately") { exit!(99) } }'

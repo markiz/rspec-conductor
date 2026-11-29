@@ -13,7 +13,6 @@ module RSpec
         def initialize(worker_number_offset:, worker_count:, **kwargs)
           @terminal = Util::Terminal.new
           @dots_string = +""
-          @last_error = nil
 
           @progress_bar_line = @terminal.line
           @terminal.puts
@@ -22,7 +21,7 @@ module RSpec
           @terminal.puts
           @dots_line = @terminal.line(truncate: false)
           @terminal.puts
-          @last_error_line = @terminal.line(truncate: false)
+          @last_failure_line = @terminal.line(truncate: false)
           @stdout_line = @terminal.puts nil
           @stderr_line = @terminal.puts nil
           @shutdown_line = @terminal.puts nil
@@ -39,9 +38,8 @@ module RSpec
           dot ".", :green
         end
 
-        def example_failed(_worker_process, message)
+        def example_failed(_worker_process, _message)
           dot "F", :red
-          @last_error = message.slice(:description, :location, :exception_class, :message, :backtrace)
         end
 
         def example_retried(_worker_process, _message)
@@ -69,7 +67,7 @@ module RSpec
         def redraw(worker_process, suite_run)
           update_worker_status_line(worker_process)
           update_suite_run_line(suite_run)
-          update_errors_line
+          update_failures_line(suite_run)
           @terminal.redraw
           @terminal.scroll_to_bottom
         end
@@ -106,24 +104,25 @@ module RSpec
           @progress_bar_line.update(bar + percentage, redraw: false)
         end
 
-        def update_errors_line
-          return unless @last_error
+        def update_failures_line(suite_run)
+          last_failure = suite_run.failures.last
+          return unless last_failure
 
-          error_components = []
-          error_components << colorize("Most recent failure:", :red)
-          error_components << "  #{@last_error[:description]}"
-          error_components << "  #{@last_error[:location]}"
+          failure_components = []
+          failure_components << colorize("Most recent failure:", :red)
+          failure_components << "  #{last_failure.description}"
+          failure_components << "  #{last_failure.location}"
 
-          if @last_error[:exception_class] || @last_error[:message]
-            error_components << "  #{[@last_error[:exception_class], visible_chars(@last_error[:message])].compact.join(": ")}"
+          if last_failure.exception_class || last_failure.message
+            failure_components << "  #{[last_failure.exception_class, visible_chars(last_failure.message)].compact.join(": ")}"
           end
 
-          if @last_error[:backtrace]&.any?
-            error_components << "  Backtrace:"
-            @last_error[:backtrace].first(10).each { |l| error_components << "    #{l}" }
+          if last_failure.backtrace&.any?
+            failure_components << "  Backtrace:"
+            last_failure.backtrace.first(10).each { |l| failure_components << "    #{l}" }
           end
 
-          @last_error_line.update(error_components.join("\n"), redraw: false)
+          @last_failure_line.update(failure_components.join("\n"), redraw: false)
         end
 
         def relative_path(filename)
