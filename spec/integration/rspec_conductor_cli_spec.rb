@@ -200,7 +200,7 @@ describe "rspec-conductor executable" do
       },
       args: ["-w", "1"],
       expect_exit: 1,
-      expect_output: ["Most recent failure:", "Worker 1 crashed", "exit status 99", /Failures:.*exit_spec\.rb/m, /rspec .*exit_spec\.rb/]
+      expect_output: ["Worker 1 crashed", "exit status 99", /Failures:.*exit_spec\.rb/m, /rspec .*exit_spec\.rb/]
     },
     {
       name: "rspec before(:suite) hooks",

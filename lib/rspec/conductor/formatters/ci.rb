@@ -27,15 +27,15 @@ module RSpec
           puts "Current status [#{Time.now.strftime("%H:%M:%S")}]:"
           puts "Processed: #{suite_run.spec_files_processed} / #{suite_run.spec_files_total} (#{(pct * 100).floor}%)"
           puts "#{suite_run.examples_passed} passed, #{suite_run.examples_failed} failed, #{suite_run.examples_pending} pending"
-          if suite_run.errors.any?
+          if suite_run.failures.any?
             puts "Failures:\n"
-            suite_run.errors.each_with_index do |error, i|
-              puts "  #{i + 1}) #{error[:description]}"
-              puts "     #{error[:location]}" if error[:location]
-              puts "     #{error[:message]}" if error[:message]
-              if error[:backtrace]&.any?
+            suite_run.failures.each_with_index do |failure, i|
+              puts "  #{i + 1}) #{failure.description}"
+              puts "     #{failure.location}" if failure.location
+              puts "     #{failure.message}" if failure.message
+              if failure.backtrace&.any?
                 puts "     Backtrace:"
-                error[:backtrace].each { |line| puts "       #{line}" }
+                failure.backtrace.each { |line| puts "       #{line}" }
               end
               puts
             end
