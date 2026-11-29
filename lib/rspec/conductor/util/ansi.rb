@@ -10,6 +10,20 @@ module RSpec
 
         ANSI_SEQUENCE_REGEX = /\e\[[0-9;]*[a-zA-Z]/
         VISIBLE_CHAR_GROUP_REGEX = /#{ANSI_SEQUENCE_REGEX}*[^\e]|#{ANSI_SEQUENCE_REGEX}+/
+
+        # Everything that is not displayable text: CSI, OSC, DCS/APC/PM/SOS,
+        # character-set designators, and unknown two-byte escapes.
+        SANITIZE_SEQUENCE_REGEX = /
+          \e\[[0-?]*[ -\/]*[@-~]|
+          \e\](?:[^\x07\e]|\e(?!\\))*(?:\x07|\e\\|\z)|
+          \e[PX^_](?:[^\e]|\e(?!\\))*(?:\e\\|\z)|
+          \e[()*+\-.\/][0-~]|
+          \e[\s\S]
+        /mx
+
+        # Control characters that should not be displayed. Newline and tab are
+        # preserved so multi-line messages keep working.
+        SANITIZE_CONTROL_REGEX = /[\x00-\x08\x0B-\x1F\x7F\u0080-\u009F]/
         COLOR_CODES = {
           # Reset
           reset: "0",
@@ -116,10 +130,17 @@ module RSpec
           string.scan(VISIBLE_CHAR_GROUP_REGEX)
         end
 
-        def visible_chars(string)
+        # Strips every escape sequence and non-printing control character.
+        # This is what userland text (worker output, example descriptions,
+        # failure messages) goes through before it reaches the TUI.
+        def sanitize(string)
           return unless string
 
-          string.gsub(ANSI_SEQUENCE_REGEX, '')
+          string.gsub(SANITIZE_SEQUENCE_REGEX, "").gsub(SANITIZE_CONTROL_REGEX, "")
+        end
+
+        def visible_chars(string)
+          sanitize(string)
         end
 
         def tty_width(io = $stdout)

@@ -88,6 +88,25 @@ describe RSpec::Conductor::Util::ANSI do
         # <cursor up 2 lines><bold, red>hello<reset> => hello
         expect(described_class.visible_chars("\e[2A\e[1;31mhello\e[0m")).to eq("hello")
       end
+
+      it "strips OSC and control sequences too" do
+        expect(described_class.visible_chars("a\e]0;title\ab")).to eq("ab")
+      end
+    end
+
+    describe "#sanitize" do
+      it "strips SGR, CSI, OSC, DCS and character-set escapes" do
+        expect(described_class.sanitize("\e[31mred\e[0m")).to eq("red")
+        expect(described_class.sanitize("a\e[?25lb")).to eq("ab")
+        expect(described_class.sanitize("a\e]0;title\ab")).to eq("ab")
+        expect(described_class.sanitize("a\e]8;;https://example.com\e\\link\e]8;;\e\\")).to eq("alink")
+        expect(described_class.sanitize("a\eP1;2qpayload\e\\b")).to eq("ab")
+        expect(described_class.sanitize("a\e(Bb")).to eq("ab")
+      end
+
+      it "keeps newlines and tabs but drops other controls" do
+        expect(described_class.sanitize("a\nb\tc\rd\ae")).to eq("a\nb\tcde")
+      end
     end
 
     describe "#tty_width" do

@@ -51,11 +51,11 @@ module RSpec
         end
 
         def handle_worker_stdout(worker_number, string)
-          @stdout_line.update("STDOUT: [worker #{worker_number}]: #{string}")
+          @stdout_line.update("STDOUT: [worker #{worker_number}]: #{sanitize(string)}")
         end
 
         def handle_worker_stderr(worker_number, string)
-          @stderr_line.update("STDERR: [worker #{worker_number}]: #{string}")
+          @stderr_line.update("STDERR: [worker #{worker_number}]: #{sanitize(string)}")
         end
 
         def print_shutdown_banner
@@ -84,7 +84,7 @@ module RSpec
                     elsif worker_process.status == :terminated
                       colorize("(terminated)", :red)
                     elsif worker_process.current_spec
-                      relative_path(worker_process.current_spec)
+                      sanitize(relative_path(worker_process.current_spec))
                     else
                       "(idle)"
                     end
@@ -110,16 +110,17 @@ module RSpec
 
           failure_components = []
           failure_components << colorize("Most recent failure:", :red)
-          failure_components << "  #{last_failure.description}"
-          failure_components << "  #{last_failure.location}"
+          failure_components << "  #{sanitize(last_failure.description)}"
+          failure_components << "  #{sanitize(last_failure.location)}"
 
           if last_failure.exception_class || last_failure.message
-            failure_components << "  #{[last_failure.exception_class, visible_chars(last_failure.message)].compact.join(": ")}"
+            detail = [sanitize(last_failure.exception_class), sanitize(last_failure.message)].compact.join(": ")
+            failure_components << "  #{detail}"
           end
 
           if last_failure.backtrace&.any?
             failure_components << "  Backtrace:"
-            last_failure.backtrace.first(10).each { |l| failure_components << "    #{l}" }
+            last_failure.backtrace.first(10).each { |line| failure_components << "    #{sanitize(line)}" }
           end
 
           @last_failure_line.update(failure_components.join("\n"), redraw: false)
