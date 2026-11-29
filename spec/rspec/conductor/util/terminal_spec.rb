@@ -179,6 +179,21 @@ describe RSpec::Conductor::Util::Terminal do
 
       expect(line.rows(10).map(&:plain)).to eq(["ab"])
     end
+
+    it "keeps only the last max_rows rows of a wrapped line" do
+      allow(terminal).to receive(:tty_width).and_return(3)
+      line = terminal.line("abcdefghij", truncate: false, max_rows: 2)
+
+      expect(line.max_rows).to eq(2)
+      expect(line.rows(3).map(&:plain)).to eq(["ghi", "j"])
+    end
+
+    it "supports max_rows through puts" do
+      allow(terminal).to receive(:tty_width).and_return(3)
+      terminal.puts("abcdefghij", max_rows: 2)
+
+      expect(last_rows).to eq(["ghi", "j"])
+    end
   end
 
   describe "#box" do

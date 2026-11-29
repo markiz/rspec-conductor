@@ -7,11 +7,12 @@ module RSpec
         include Util::ANSI
 
         class Line
-          attr_reader :content, :truncate
+          attr_reader :content, :truncate, :max_rows
 
-          def initialize(terminal, content, truncate: true, redraw: true)
+          def initialize(terminal, content, truncate: true, redraw: true, max_rows: nil)
             @terminal = terminal
             @truncate = truncate
+            @max_rows = max_rows
             @content = content
             @layout = StyledText::TextLayout.new(content, truncate: truncate)
             yield self if block_given?
@@ -25,8 +26,13 @@ module RSpec
             @terminal.redraw if redraw
           end
 
+          # max_rows keeps the newest (bottom) rows of a wrapped line. It is
+          # ignored for non-wrapped lines, which always produce at most one row.
           def rows(width)
-            @layout.rows(width)
+            rows = @layout.rows(width)
+            return rows unless @max_rows
+
+            rows.last(@max_rows)
           end
 
           def to_s
@@ -45,12 +51,12 @@ module RSpec
             yield self if block_given?
           end
 
-          def line(content = "", truncate: true, redraw: true)
-            Line.new(@terminal, content, truncate: truncate, redraw: redraw) { |l| @contents << l }
+          def line(content = "", truncate: true, redraw: true, max_rows: nil)
+            Line.new(@terminal, content, truncate: truncate, redraw: redraw, max_rows: max_rows) { |l| @contents << l }
           end
 
-          def puts(content = "", redraw: true)
-            line(content, truncate: false, redraw: redraw)
+          def puts(content = "", redraw: true, max_rows: nil)
+            line(content, truncate: false, redraw: redraw, max_rows: max_rows)
           end
 
           def box

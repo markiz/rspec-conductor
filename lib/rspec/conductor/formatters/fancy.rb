@@ -6,6 +6,8 @@ module RSpec
   module Conductor
     module Formatters
       class Fancy < Base
+        MAX_DOT_ROWS = 10
+
         def self.recommended?
           $stdout.tty? && $stdout.winsize[0] >= 30 && $stdout.winsize[1] >= 80
         end
@@ -19,7 +21,7 @@ module RSpec
           @workers_box = @terminal.box
           @worker_lines = worker_count.times.to_h { |i| [worker_number_offset + i + 1, @workers_box.line] }
           @terminal.puts
-          @dots_line = @terminal.line(truncate: false)
+          @dots_line = @terminal.line(truncate: false, max_rows: MAX_DOT_ROWS)
           @terminal.puts
           @last_failure_line = @terminal.line(truncate: false)
           @stdout_line = @terminal.puts nil
