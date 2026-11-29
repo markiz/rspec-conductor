@@ -262,4 +262,32 @@ describe RSpec::Conductor::Util::StyledText::TextLayout do
       expect(text_layout.rows(10).map(&:plain)).to eq(["b"])
     end
   end
+
+  describe "row caching" do
+    it "returns the same frozen rows for the same width and limit" do
+      text_layout = layout("abc")
+      rows = text_layout.rows(10)
+
+      expect(text_layout.rows(10)).to be(rows)
+      expect(text_layout.rows(10, limit: 1)).not_to be(rows)
+      expect(rows).to be_frozen
+    end
+
+    it "recomputes rows when the width changes" do
+      text_layout = layout("abcdef")
+
+      expect(text_layout.rows(6).map(&:plain)).to eq(["abcdef"])
+      expect(text_layout.rows(3).map(&:plain)).to eq(%w[abc def])
+    end
+
+    it "invalidates cached rows when the content is replaced" do
+      text_layout = layout("abc")
+      first = text_layout.rows(10)
+
+      text_layout.replace("abcd")
+
+      expect(text_layout.rows(10)).not_to be(first)
+      expect(text_layout.rows(10).map(&:plain)).to eq(["abcd"])
+    end
+  end
 end

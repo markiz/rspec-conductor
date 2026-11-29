@@ -1,19 +1,13 @@
 # frozen_string_literal: true
 
-require_relative "screen_row"
-require_relative "style_buffer"
-
 module RSpec
   module Conductor
     module Util
       class StyledText
         # Turns StyledText into terminal rows at a given display width.
-        #
-        # A row is prefix + cells + suffix: prefix re-establishes the SGR state
-        # active at the row start, suffix closes it (and includes the logical
-        # line's trailing escapes on its final row).
         class TextLayout
           RESET = "\e[0m"
+          EMPTY_ROWS = [].freeze
 
           attr_reader :text, :truncate
 
@@ -24,15 +18,24 @@ module RSpec
 
           def replace(content)
             @text = content.is_a?(StyledText) ? content : StyledText.parse(content)
+            @rows = {}
+
             self
           end
 
           # width nil means "do not constrain" (used for non-TTY output).
+          #
+          # Rows are memoized until the content is replaced. Terminal lines are
+          # redrawn on every frame, but only a few of them change, so this keeps
+          # unchanged lines from being laid out over and over.
           def rows(width, limit: nil)
-            return [] if width && width <= 0
+            return EMPTY_ROWS if width && width <= 0
 
-            result = truncate ? truncated_rows(width) : wrapped_rows(width, limit)
-            limit ? result.first(limit) : result
+            @rows[[width, limit]] ||= begin
+              result = truncate ? truncated_rows(width) : wrapped_rows(width, limit)
+              result = result.first(limit) if limit
+              result.freeze
+            end
           end
 
           private

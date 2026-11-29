@@ -8,9 +8,6 @@ module RSpec
       module ANSI
         module_function
 
-        ANSI_SEQUENCE_REGEX = /\e\[[0-9;]*[a-zA-Z]/
-        VISIBLE_CHAR_GROUP_REGEX = /#{ANSI_SEQUENCE_REGEX}*[^\e]|#{ANSI_SEQUENCE_REGEX}+/
-
         # Everything that is not displayable text: CSI, OSC, DCS/APC/PM/SOS,
         # character-set designators, and unknown two-byte escapes.
         SANITIZE_SEQUENCE_REGEX = /
@@ -123,11 +120,6 @@ module RSpec
 
         def clear_line_forward
           "\e[K"
-        end
-
-        # sticks invisible characters to visible ones when splitting (so that an ansi color code doesn't get split mid-way)
-        def split_visible_char_groups(string)
-          string.scan(VISIBLE_CHAR_GROUP_REGEX)
         end
 
         # Strips every escape sequence and non-printing control character.

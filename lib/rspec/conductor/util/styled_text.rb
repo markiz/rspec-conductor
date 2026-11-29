@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "string_utils"
-
 module RSpec
   module Conductor
     module Util
@@ -42,12 +40,3 @@ module RSpec
     end
   end
 end
-
-require_relative "styled_text/unicode_data"
-require_relative "styled_text/display_width"
-require_relative "styled_text/cell"
-require_relative "styled_text/logical_line"
-require_relative "styled_text/parser"
-require_relative "styled_text/style_buffer"
-require_relative "styled_text/screen_row"
-require_relative "styled_text/text_layout"

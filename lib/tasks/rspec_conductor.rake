@@ -146,9 +146,6 @@ namespace :rspec_conductor do
   # That's why we're forcing RAILS_ENV=test and spawning the rails task again.
   task :set_rails_env_to_test do
     if ENV['RAILS_ENV']
-      require_relative "../rspec/conductor/util/terminal"
-      require_relative "../rspec/conductor/util/child_process"
-
       unless defined?(::Rails.root) && defined?(::ActiveRecord::Tasks::DatabaseTasks)
         warn 'rspec-conductor rake tasks need a working rails environment to work with the databases'
         exit 1

@@ -6,29 +6,35 @@ module RSpec
       class ScreenBuffer
         include Util::ANSI
 
+        EMPTY_ROW = StyledText::ScreenRow.new(cells: [])
+
         def initialize(output = $stdout)
           @output = output
-          @lines = []
+          @rows = []
           @cursor_row = 0
           @cursor_col = 0
           @height = 1
         end
 
-        # Accepts new state as an array of strings.
-        # Computes the minimal diff and writes ANSI escape sequences to @output.
-        def update(new_lines)
+        # Accepts new state as an array of StyledText::ScreenRow objects.
+        #
+        # Rows are emitted whole from column zero. Each row already carries the
+        # styles needed to render it standalone, which is simpler and less
+        # error-prone than reconstructing SGR state for a partial row update.
+        def update(new_rows)
+          new_rows = Array(new_rows)
+
           unless @output.tty?
-            @output.puts Array(new_lines).map { |line| visible_chars(line) }
+            @output.puts new_rows.map(&:plain)
             return
           end
 
-          new_lines = Array(new_lines)
-          ops = lines_diff(new_lines)
+          ops = rows_diff(new_rows)
           unless ops.empty?
             @output.print(ops)
             @output.flush
           end
-          @lines = new_lines.dup
+          @rows = new_rows.dup
         end
 
         def scroll_to_bottom
@@ -37,25 +43,24 @@ module RSpec
 
         private
 
-        def lines_diff(new_lines)
+        def rows_diff(new_rows)
           buf = +""
 
-          [new_lines.length, @lines.length].max.times do |row|
-            old_line = @lines[row] || ""
-            new_line = new_lines[row] || ""
+          [new_rows.length, @rows.length].max.times do |row|
+            old_row = @rows[row] || EMPTY_ROW
+            new_row = new_rows[row] || EMPTY_ROW
 
-            next if old_line == new_line
+            next if old_row.body == new_row.body
 
-            old_line_char_groups = split_visible_char_groups(old_line)
-            new_line_char_groups = split_visible_char_groups(new_line)
-            first_diff_index = new_line_char_groups.size.times.detect { |i| new_line_char_groups[i] != old_line_char_groups[i] } || new_line_char_groups.size
+            buf << move_cursor(row, 0)
+            buf << new_row.body
+            if old_row.width > new_row.width ||
+               old_row.cells.length > new_row.cells.length ||
+               (!old_row.empty? && new_row.empty?)
+              buf << clear_line_forward
+            end
 
-            changed_part = new_line_char_groups[first_diff_index..-1]
-            buf << move_cursor(row, first_diff_index)
-            buf << changed_part.join
-            buf << clear_line_forward if old_line_char_groups.size > new_line_char_groups.size
-
-            @cursor_col = new_line_char_groups.size
+            @cursor_col = new_row.width
           end
 
           buf

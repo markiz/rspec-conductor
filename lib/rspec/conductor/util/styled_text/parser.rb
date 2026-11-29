@@ -2,10 +2,6 @@
 
 require "strscan"
 
-require_relative "cell"
-require_relative "display_width"
-require_relative "logical_line"
-
 module RSpec
   module Conductor
     module Util

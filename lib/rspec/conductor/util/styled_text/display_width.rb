@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require_relative "unicode_data"
-
 module RSpec
   module Conductor
     module Util
