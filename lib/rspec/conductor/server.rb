@@ -235,8 +235,8 @@ module RSpec
         end
 
         dead_worker_processes.each do |worker_process, exitstatus|
-          cleanup_worker_process(worker_process, status: :terminated)
           @suite_run.worker_crashed({ file: worker_process.current_spec, number: worker_process.number, status: exitstatus.exitstatus, signal: exitstatus.termsig })
+          cleanup_worker_process(worker_process, status: :terminated)
           debug "Worker #{worker_process.number} exited with status #{exitstatus.exitstatus}, signal #{exitstatus.termsig}"
         end
       end
