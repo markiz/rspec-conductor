@@ -31,3 +31,32 @@ jobs:
         continue-on-error: ${{ matrix.allow-failure || false }}
         env:
           RSPEC_VERSION: ${{ matrix.rspec-version }}
+
+  rails-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ruby-version: '2.6'
+            rails-version: '~> 6.1.0'
+          - ruby-version: '3.2'
+            rails-version: '~> 7.2.0'
+          - ruby-version: '4.0'
+            rails-version: '~> 8.1.0'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby-version }}
+
+      - name: Run Rails multi-db setup and rspec-conductor smoke test
+        run: .github/scripts/rails_setup_smoke.sh
+        env:
+          RAILS_VERSION: ${{ matrix.rails-version }}
+          DB_COUNT: '2'
