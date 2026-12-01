@@ -76,4 +76,12 @@ describe "basic cli" do
       expect(File.readlines(".example_statuses").detect { |line| line.include?('passed') }).not_to be_nil
     end
   }
+
+  include_examples "CLI scenario", {
+    name: "--require",
+    specs: { "some_helper.rb" => "puts 'Hello World'", "another_helper.rb" => "puts 'Mostly Harmless'" },
+    args: ["-w", "1", "--require", "./some_helper.rb", "--require", "./another_helper.rb"],
+    expect_exit: 0,
+    expect_output: ["Hello World", "Mostly Harmless"]
+  }
 end

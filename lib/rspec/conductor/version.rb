@@ -2,6 +2,6 @@
 
 module RSpec
   module Conductor
-    VERSION = "1.0.15.pre"
+    VERSION = "1.1.0.pre"
   end
 end

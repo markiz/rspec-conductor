@@ -43,6 +43,8 @@ module RSpec
           puts "-" * tty_width
         end
       end
+
+      register 'ci', CI
     end
   end
 end

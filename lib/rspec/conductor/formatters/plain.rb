@@ -30,6 +30,8 @@ module RSpec
           $stdout.print(colorize(string, color))
         end
       end
+
+      register 'plain', Plain
     end
   end
 end

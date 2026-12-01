@@ -129,6 +129,8 @@ module RSpec
           Pathname(filename).relative_path_from(Conductor.root).to_s
         end
       end
+
+      register 'fancy', Fancy
     end
   end
 end

@@ -6,6 +6,7 @@ module RSpec
   module Conductor
     class CLI
       DEFAULTS = {
+        require: [],
         workers: Conductor.default_worker_count,
         offset: 0,
         first_is_1: Conductor.default_first_is_1?,
@@ -57,6 +58,10 @@ module RSpec
         OptionParser.new do |opts|
           opts.banner = "Usage: rspec-conductor [options] -- [rspec options]"
 
+          opts.on("-r", "--require FILENAME", String, "Require file before starting (use this to preload adapters/extensions to rspec-conductor itself)") do |filename|
+            @conductor_options[:require] << filename
+          end
+
           opts.on("-w", "--workers NUM", Integer, "Number of workers (default: #{DEFAULTS[:workers]})") do |n|
             @conductor_options[:workers] = n
           end
@@ -93,7 +98,7 @@ module RSpec
             @conductor_options[:fail_fast_after] = n
           end
 
-          opts.on("--formatter FORMATTER", ["plain", "ci", "fancy"], "Use a certain formatter") do |f|
+          opts.on("--formatter FORMATTER", String, "Use a certain formatter") do |f|
             @conductor_options[:formatter] = f
           end
 
@@ -126,6 +131,8 @@ module RSpec
       end
 
       def start_server
+        @conductor_options[:require].each { |fn| require fn }
+
         Server.new(
           worker_count: @conductor_options[:workers],
           worker_number_offset: @conductor_options[:offset],
