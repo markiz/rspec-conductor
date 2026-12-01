@@ -98,7 +98,7 @@ module RSpec
             @conductor_options[:fail_fast_after] = n
           end
 
-          opts.on("--formatter FORMATTER", ["plain", "ci", "fancy"], "Use a certain formatter") do |f|
+          opts.on("--formatter FORMATTER", String, "Use a certain formatter") do |f|
             @conductor_options[:formatter] = f
           end
 

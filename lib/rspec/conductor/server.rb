@@ -33,17 +33,10 @@ module RSpec
         @rspec_args = rspec_args
         @worker_processes = []
         @spec_queue = []
-        @formatter_class = case opts[:formatter]
-                           when "ci"
-                             Formatters::CI
-                           when "fancy"
-                             Formatters::Fancy
-                           when "plain"
-                             Formatters::Plain
-                           else
-                             (!@verbose && Formatters::Fancy.recommended?) ? Formatters::Fancy : Formatters::Plain
-                           end
-        @formatter = @formatter_class.new(worker_count: @worker_count, worker_number_offset: @worker_number_offset)
+        formatter = opts[:formatter] ||
+                    ((!@verbose && Formatters::Fancy.recommended?) ? 'fancy' : 'plain')
+        @formatter = Formatters.registry.fetch(formatter) { raise ArgumentError, "unknown formatter #{formatter.inspect}" }
+                               .new(worker_count: @worker_count, worker_number_offset: @worker_number_offset)
         @suite_run = SuiteRun.new
 
         Dir.chdir(Conductor.root)
