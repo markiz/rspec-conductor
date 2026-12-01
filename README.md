@@ -85,11 +85,11 @@ rails rspec_conductor:setup # assumes [10]
 
 ```
 
-For more advanced usage, you can define any custom rake tasks in your app (let's say you defined `dev:reset`) and then call it for each test db like this:
+For more advanced usage, it's possible to define custom rake tasks in your app and then invoke them via `rspec_conductor:for_each`
 
 ```bash
-rails rspec_conductor:for_each[4,dev:reset]
-rails rspec_conductor:for_each[dev:reset]
+rails rspec_conductor:for_each[4,dev:reset] # will invoke dev:reset for databases 1 to 4
+rails rspec_conductor:for_each[dev:reset] # will invoke dev:reset for all test databases
 ```
 
 ## Development philosophy
