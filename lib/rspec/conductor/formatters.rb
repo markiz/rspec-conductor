@@ -1,5 +1,32 @@
 module RSpec
   module Conductor
+    # Implementing a custom formatter:
+    #
+    # suppose you have a file at spec/ext/super_formatter.rb
+    #
+    #     module RSpec
+    #       module Conductor
+    #         module Formatters
+    #           class Super < Plain
+    #             def example_passed(message)
+    #               puts "#{colorize("GREAT SUCCESS:", :green)} #{message[:description]}"
+    #             end
+    #
+    #             def example_failed(message)
+    #               puts "#{colorize("TERRIBLE:", :red)} #{message[:description]}"
+    #             end
+    #
+    #             def example_pending
+    #               puts "#{colorize("IGNORED:", :yellow)} #{message[:description]}"
+    #             end
+    #           end
+    #
+    #           register 'super', Super
+    #         end
+    #       end
+    #     end
+    #
+    # Then run your suite with `rspec-conductor --require ./spec/ext/super_formatter.rb --formatter super`
     module Formatters
       def self.registry
         @registry ||= {}
