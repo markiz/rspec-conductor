@@ -1,4 +1,4 @@
-## [1.1.0] - TBD
+## [1.1.0] - 2026-12-02
 
 - Updates to the rake tasks:
   - Should now properly work in multi-db scenarios
