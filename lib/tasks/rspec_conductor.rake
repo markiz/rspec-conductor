@@ -4,34 +4,25 @@ module RSpec
   module Conductor
     module DatabaseTasks
       class << self
-        def create_databases(count)
-          run_for_each_database(count, "Creating") do
-            db_configs.each { |config| ::ActiveRecord::Tasks::DatabaseTasks.create(config) }
+        def for_each(count, tasks, action = nil)
+          run_for_each_database(count, action) do
+            # when invoked as `rails db:drop db:setup rspec_conductor:setup` in one command,
+            # we need to reenable db tasks
+            ::Rake::Task.tasks.each(&:reenable)
+            tasks.each { |task| ::Rake::Task[task].invoke }
           end
+        end
+
+        def create_databases(count)
+          for_each(count, ["db:create"], "Creating")
         end
 
         def drop_databases(count)
-          run_for_each_database(count, "Dropping") do
-            db_configs.each { |config| ::ActiveRecord::Tasks::DatabaseTasks.drop(config) }
-          end
+          for_each(count, ["db:drop"], "Dropping")
         end
 
         def setup_databases(count)
-          schema_format, schema_file = schema_format_and_file
-
-          run_for_each_database(count, "Setting up") do
-            puts "Dropping database(s)"
-            db_configs.each { |config| ::ActiveRecord::Tasks::DatabaseTasks.drop(config) }
-
-            puts "Creating database(s)"
-            db_configs.each { |config| ::ActiveRecord::Tasks::DatabaseTasks.create(config) }
-
-            puts "Loading schema"
-            db_configs.each { |config| ::ActiveRecord::Tasks::DatabaseTasks.load_schema(config, schema_format, schema_file) }
-
-            puts "Loading seed"
-            ::ActiveRecord::Tasks::DatabaseTasks.load_seed
-          end
+          for_each(count, ["db:drop", "db:setup"], "Setting up")
         end
 
         private
@@ -40,18 +31,10 @@ module RSpec
           RSpec::Conductor.default_first_is_1?
         end
 
-        def db_configs
-          reload_database_configuration!
-
-          configs = ::ActiveRecord::Base.configurations.configs_for(env_name: ::Rails.env)
-          raise ArgumentError, "could not find or parse configuration for the env #{::Rails.env}" unless configs.any?
-
-          configs
-        end
-
         def run_for_each_database(count, action, &block)
           raise ArgumentError, "count must be positive" if count < 1
 
+          action ||= 'Running a task on'
           puts "#{action} #{count} test databases in parallel..."
           # Close connections before forking to avoid sharing file descriptors
           ::ActiveRecord::Base.connection_pool.disconnect!
@@ -74,6 +57,9 @@ module RSpec
             process = Conductor::Util::ChildProcess.fork(on_stdout: on_stdout, on_stderr: on_stderr) do
               ENV["TEST_ENV_NUMBER"] = env_number
               puts "#{action} test database #{worker_number} of #{count} (TEST_ENV_NUMBER=#{env_number.inspect})"
+
+              ::ActiveRecord::Base.configurations = ::Rails.application.config.database_configuration
+              ::ActiveRecord::Base.establish_connection
               yield
             end
 
@@ -84,7 +70,7 @@ module RSpec
 
           failed_children = children.reject { |child| child[:process].success? }
           if failed_children.none?
-            puts "\nSuccessfully completed #{action.downcase} for #{count} database(s)"
+            puts "\nSuccessfully completed #{action.downcase} #{count} database(s)"
           else
             puts "\nCompleted with #{failed_children.length} error(s):"
             failed_children.each do |child|
@@ -95,26 +81,6 @@ module RSpec
             end
 
             raise "Database operation failed for #{failed_children.length} worker(s)"
-          end
-        end
-
-        def reload_database_configuration!
-          parsed_yaml = ::Rails.application.config.load_database_yaml
-          raise ArgumentError, "could not find database yaml or the yaml is empty" if parsed_yaml.empty?
-
-          ::ActiveRecord::Base.configurations = ::ActiveRecord::DatabaseConfigurations.new(parsed_yaml)
-        end
-
-        def schema_format_and_file
-          ruby_schema = File.join(::Rails.root, "db", "schema.rb")
-          sql_schema = File.join(::Rails.root, "db", "structure.sql")
-
-          if File.exist?(ruby_schema)
-            [:ruby, ruby_schema]
-          elsif File.exist?(sql_schema)
-            [:sql, sql_schema]
-          else
-            raise ArgumentError, "Neither db/schema.rb nor db/structure.sql found"
           end
         end
       end
@@ -139,6 +105,19 @@ namespace :rspec_conductor do
   task :setup, [:count] => %w(set_rails_env_to_test environment) do |_t, args|
     count = (args[:count] || RSpec::Conductor.default_worker_count).to_i
     RSpec::Conductor::DatabaseTasks.setup_databases(count)
+  end
+
+  desc "Run arbitrary tasks for test databases (for example, rspec_conductor:for_each[4,db:drop db:setup] or rspec_conductor:for_each[db:drop db:setup])"
+  task :for_each => %w(set_rails_env_to_test environment) do |_t, args|
+    if args.extras[0] =~ /\A\d+\z/
+      count = args.extras[0].to_i
+      task_args = args.extras[1..-1]
+    else
+      count = RSpec::Conductor.default_worker_count
+      task_args = args.extras
+    end
+    tasks = task_args.flat_map { |task| task.split(' ') }
+    RSpec::Conductor::DatabaseTasks.for_each(count, tasks)
   end
 
   # When RAILS_ENV is not set, Rails.env can default to development,

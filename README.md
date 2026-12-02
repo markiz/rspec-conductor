@@ -85,6 +85,13 @@ rails rspec_conductor:setup # assumes [10]
 
 ```
 
+For more advanced usage, it's possible to define custom rake tasks in your app and then invoke them via `rspec_conductor:for_each`
+
+```bash
+rails rspec_conductor:for_each[4,dev:reset] # will invoke dev:reset for databases 1 to 4
+rails rspec_conductor:for_each[dev:reset] # will invoke dev:reset for all test databases
+```
+
 ## Development philosophy
 
 This library is very minimalistic by design. While there is a dependency on rspec-core, obviously, but there are no dependencies beyond that. Even the TUI stuff is handled internally.

@@ -1,5 +1,8 @@
 ## [1.1.0] - TBD
 
+- Updates to the rake tasks:
+  - Should now properly work in multi-db scenarios
+  - Allow defining custom tasks and running them via `rspec_conductor:for_each`
 - New command line option, `--require`, allowing you to implement ad-hoc extensions to rspec-conductor itself
 - Provide extension API to implement new formatters (thx @sobrinho)
 - Fix fancy formatter crash when using the --offset option
