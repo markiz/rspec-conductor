@@ -46,6 +46,7 @@ module RSpec
 end
 
 require_relative "formatters/base"
+require_relative "formatters/text"
 require_relative "formatters/plain"
 require_relative "formatters/ci"
 require_relative "formatters/fancy"

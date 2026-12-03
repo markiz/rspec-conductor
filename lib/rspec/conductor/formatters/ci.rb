@@ -3,7 +3,7 @@
 module RSpec
   module Conductor
     module Formatters
-      class CI < Base
+      class CI < Text
         DEFAULT_PRINTOUT_INTERVAL = 10
 
         # @option printout_interval how often a printout happens, in seconds
