@@ -1,0 +1,224 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Generates lib/rspec/conductor/util/styled_text/unicode_data.rb from the
+# latest Unicode Character Database.
+#
+# Just run:
+#   bin/generate_unicode_width
+#
+# It downloads the two UCD files it needs into tmp/ucd (and reuses them on
+# later runs; delete tmp/ucd to force a fresh download), then writes the
+# generated table next to the other util files. The generated file is
+# committed, so the gem has no runtime dependency on the UCD.
+
+require "fileutils"
+require "net/http"
+require "uri"
+
+module GenerateUnicodeWidth
+  UCD_BASE = "https://www.unicode.org/Public/UCD/latest/ucd"
+  CACHE_DIR = File.expand_path("../tmp/ucd", __dir__)
+  OUTPUT_PATH = File.expand_path("../lib/rspec/conductor/util/styled_text/unicode_data.rb", __dir__)
+
+  # EastAsianWidth.txt gives "N" for unassigned code points, but the CJK
+  # blocks default to Wide per the file header. Add those defaults explicitly.
+  DEFAULT_WIDE = [
+    [0x3400, 0x4DBF],   # CJK Unified Ideographs Extension A
+    [0x4E00, 0x9FFF],   # CJK Unified Ideographs
+    [0xF900, 0xFAFF],   # CJK Compatibility Ideographs
+    [0x20000, 0x2FFFD], # Plane 2
+    [0x30000, 0x3FFFD], # Plane 3
+  ].freeze
+
+  # Hangul Jamo medial vowels and final consonants combine with a leading
+  # consonant and occupy no column of their own.
+  ZERO_WIDTH_EXTRA = [
+    [0x1160, 0x11FF],
+  ].freeze
+
+  LINE_REGEX = /\A([0-9A-F]+)(?:\.\.([0-9A-F]+))?\s*;\s*([A-Za-z_]+)/
+
+  module_function
+
+  def run
+    east_asian_width = download("EastAsianWidth.txt", marker: "EastAsianWidth-")
+    general_category = download("extracted/DerivedGeneralCategory.txt", marker: "DerivedGeneralCategory-")
+
+    version = unicode_version(east_asian_width)
+    FileUtils.mkdir_p(File.dirname(OUTPUT_PATH))
+    File.write(OUTPUT_PATH, generate(east_asian_width, general_category, version))
+    warn "Wrote #{OUTPUT_PATH} (Unicode #{version})"
+  end
+
+  def download(name, marker:)
+    path = File.join(CACHE_DIR, name)
+    return path if cached?(path, marker)
+
+    url = "#{UCD_BASE}/#{name}"
+    warn "Downloading #{url}"
+    body = fetch(url)
+    raise "unexpected content from #{url}" unless body.include?(marker)
+
+    FileUtils.mkdir_p(File.dirname(path))
+    temporary = "#{path}.tmp"
+    begin
+      File.binwrite(temporary, body)
+      File.rename(temporary, path)
+    ensure
+      File.delete(temporary) if File.exist?(temporary)
+    end
+    path
+  end
+
+  def cached?(path, marker)
+    return false unless File.exist?(path) && File.size?(path)
+
+    File.open(path, "rb") { |file| file.read(512).include?(marker) }
+  rescue SystemCallError
+    false
+  end
+
+  def fetch(url, redirects: 5)
+    uri = URI.parse(url)
+    response = Net::HTTP.get_response(uri)
+
+    case response
+    when Net::HTTPSuccess
+      response.body
+    when Net::HTTPRedirection
+      raise "too many redirects for #{url}" if redirects <= 0
+
+      location = response["location"]
+      raise "redirect without a location for #{url}" unless location
+
+      fetch(URI.join(url, location).to_s, redirects: redirects - 1)
+    else
+      raise "HTTP #{response.code} while fetching #{url}"
+    end
+  end
+
+  def parse(path)
+    ranges = []
+    File.foreach(path, encoding: Encoding::UTF_8) do |line|
+      match = LINE_REGEX.match(line)
+      next unless match
+
+      first = match[1].to_i(16)
+      last = (match[2] || match[1]).to_i(16)
+      ranges << [first, last, match[3]]
+    end
+    ranges
+  end
+
+  def merge(ranges)
+    sorted = ranges.sort_by(&:first)
+    merged = []
+
+    sorted.each do |first, last|
+      if merged.any? && first <= merged.last[1] + 1
+        merged.last[1] = last if last > merged.last[1]
+      else
+        merged << [first, last]
+      end
+    end
+
+    merged
+  end
+
+  def wide_ranges(east_asian_width_path)
+    ranges = parse(east_asian_width_path)
+              .select { |_first, _last, property| property == "W" || property == "F" }
+              .map { |first, last, _property| [first, last] }
+    merge(ranges + DEFAULT_WIDE)
+  end
+
+  def zero_width_ranges(general_category_path)
+    ranges = parse(general_category_path)
+              .select { |_first, _last, category| category == "Mn" || category == "Me" || category == "Cf" }
+              .map { |first, last, _category| [first, last] }
+    merge(ranges + ZERO_WIDTH_EXTRA)
+  end
+
+  def unicode_version(path)
+    File.foreach(path, encoding: Encoding::UTF_8) do |line|
+      match = line.match(/\A#\s*(\w+)-(\d+\.\d+\.\d+)\.txt/)
+      return match[2] if match
+    end
+    "unknown"
+  end
+
+  def emit(name, ranges)
+    lines = []
+    lines << "          #{name} = ["
+    ranges.each_slice(2) do |slice|
+      pairs = slice.map { |first, last| format("0x%04X, 0x%04X", first, last) }
+      lines << "            #{pairs.join(", ")},"
+    end
+    lines << "          ].freeze"
+    lines.join("\n")
+  end
+
+  def generate(east_asian_width_path, general_category_path, version)
+    wide = wide_ranges(east_asian_width_path)
+    zero = zero_width_ranges(general_category_path)
+
+    <<~RUBY
+      # frozen_string_literal: true
+
+      # Generated by bin/generate_unicode_width from Unicode #{version} data.
+      # Sources:
+      #   https://www.unicode.org/Public/UCD/latest/ucd/EastAsianWidth.txt
+      #   https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedGeneralCategory.txt
+      #
+      # Unicode data (c) Unicode, Inc. See https://www.unicode.org/terms_of_use.html
+      # Do not edit by hand. Re-run the generator to update.
+
+      module RSpec
+        module Conductor
+          module Util
+            class StyledText
+              module UnicodeData
+      #{emit("WIDE_RANGES", wide)}
+
+      #{emit("ZERO_WIDTH_RANGES", zero)}
+
+                module_function
+
+                def in_ranges?(ranges, codepoint)
+                  low = 0
+                  high = (ranges.length / 2) - 1
+
+                  while low <= high
+                    middle = (low + high) / 2
+                    first = ranges[middle * 2]
+                    last = ranges[(middle * 2) + 1]
+
+                    if codepoint < first
+                      high = middle - 1
+                    elsif codepoint > last
+                      low = middle + 1
+                    else
+                      return true
+                    end
+                  end
+
+                  false
+                end
+              end
+            end
+          end
+        end
+      end
+    RUBY
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  begin
+    GenerateUnicodeWidth.run
+  rescue StandardError => e
+    warn "#{e.class}: #{e.message}"
+    exit 1
+  end
+end

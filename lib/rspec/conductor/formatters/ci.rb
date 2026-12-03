@@ -30,12 +30,12 @@ module RSpec
           if suite_run.failures.any?
             puts "Failures:\n"
             suite_run.failures.each_with_index do |failure, i|
-              puts "  #{i + 1}) #{failure.description}"
-              puts "     #{failure.location}" if failure.location
-              puts "     #{failure.message}" if failure.message
+              puts "  #{i + 1}) #{sanitize(failure.description)}"
+              puts "     #{sanitize(failure.location)}" if failure.location
+              puts "     #{sanitize(failure.message)}" if failure.message
               if failure.backtrace&.any?
                 puts "     Backtrace:"
-                failure.backtrace.each { |line| puts "       #{line}" }
+                failure.backtrace.each { |line| puts "       #{sanitize(line)}" }
               end
               puts
             end

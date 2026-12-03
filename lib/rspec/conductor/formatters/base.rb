@@ -26,12 +26,12 @@ module RSpec
           if suite_run.failures.any?
             puts "\nFailures:\n\n"
             suite_run.failures.each_with_index do |failure, i|
-              puts "  #{i + 1}) #{failure.description}"
-              puts colorize("     #{failure.message}", :red) if failure.message
-              puts colorize("     #{failure.location}", :cyan) if failure.location
+              puts "  #{i + 1}) #{sanitize(failure.description)}"
+              puts colorize("     #{sanitize(failure.message)}", :red) if failure.message
+              puts colorize("     #{sanitize(failure.location)}", :cyan) if failure.location
               if failure.backtrace&.any?
                 puts "     Backtrace:"
-                failure.backtrace.each { |line| puts "       #{line}" }
+                failure.backtrace.each { |line| puts "       #{sanitize(line)}" }
               end
               puts
             end
@@ -41,7 +41,7 @@ module RSpec
           puts "Total runtime: #{suite_run.total_runtime.round(2)}s"
           puts "Suite: #{success ? colorize("PASSED", :green) : colorize("FAILED", :red)}"
 
-          locations = suite_run.failures.map(&:location).compact
+          locations = suite_run.failures.map { |failure| sanitize(failure.location) }.compact
           if locations.any?
             puts ""
             puts "To rerun failed examples:"
@@ -53,29 +53,29 @@ module RSpec
           puts "\n\n"
           puts "Slowest #{n} specs:"
           suite_run.example_stats.select { |e| e[:run_time] }.sort_by { |e| -e[:run_time] }.take(n).each_with_index do |e, i|
-            puts "%3d. (%8.2fms) %s @ %s" % [i + 1, e[:run_time] * 1000, colorize(e[:description], :dim), colorize(e[:location], :cyan)]
+            puts "%3d. (%8.2fms) %s @ %s" % [i + 1, e[:run_time] * 1000, colorize(sanitize(e[:description]), :dim), colorize(sanitize(e[:location]), :cyan)]
           end
         end
 
         def handle_worker_stdout(worker_number, string)
-          puts "[worker #{worker_number}] #{string}"
+          puts "[worker #{worker_number}] #{sanitize(string)}"
         end
 
         def handle_worker_stderr(worker_number, string)
-          $stderr.puts "[worker #{worker_number}] #{string}"
+          $stderr.puts "[worker #{worker_number}] #{sanitize(string)}"
         end
 
         def print_debug(string)
-          $stderr.puts string
+          $stderr.puts sanitize(string)
         end
 
         def print_retry_message(message)
           puts <<~EOM
-            \nRetried: #{message[:description]}
-              #{message[:location]}
-              #{message[:exception_class]}: #{message[:message]}
+            \nRetried: #{sanitize(message[:description])}
+              #{sanitize(message[:location])}
+              #{sanitize(message[:exception_class])}: #{sanitize(message[:message])}
               Backtrace:
-            #{message[:backtrace].map { |line| "    #{line}" }.join("\n")}
+            #{message[:backtrace].map { |line| "    #{sanitize(line)}" }.join("\n")}
           EOM
         end
 

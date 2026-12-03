@@ -6,11 +6,29 @@ module RSpec
   module Conductor
     module Formatters
       class Fancy < Base
+        MAX_DOT_ROWS = 10
+        DEFAULT_REDRAW_INTERVAL = 1.0 / 30
+        URGENT_MESSAGE_TYPES = %i[
+          worker_assigned_spec
+          worker_shut_down
+          non_example_exception
+          spec_error
+          example_failed
+        ].freeze
+
         def self.recommended?
           $stdout.tty? && $stdout.winsize[0] >= 30 && $stdout.winsize[1] >= 80
         end
 
-        def initialize(worker_number_offset:, worker_count:, **kwargs)
+        def initialize(worker_number_offset:, worker_count:, redraw_interval: DEFAULT_REDRAW_INTERVAL, **kwargs)
+          @redraw_interval = redraw_interval
+          @last_redraw_at = nil
+          @suite_run = nil
+          @workers = {}
+          @stdout_content = nil
+          @stderr_content = nil
+          @shutdown_content = nil
+
           @terminal = Util::Terminal.new
           @dots_string = +""
 
@@ -19,7 +37,7 @@ module RSpec
           @workers_box = @terminal.box
           @worker_lines = worker_count.times.to_h { |i| [worker_number_offset + i + 1, @workers_box.line] }
           @terminal.puts
-          @dots_line = @terminal.line(truncate: false)
+          @dots_line = @terminal.line(truncate: false, max_rows: MAX_DOT_ROWS)
           @terminal.puts
           @last_failure_line = @terminal.line(truncate: false)
           @stdout_line = @terminal.puts nil
@@ -30,7 +48,9 @@ module RSpec
         end
 
         def handle_worker_message(worker_process, message, suite_run)
-          public_send(message[:type], worker_process, message) if respond_to?(message[:type])
+          type = message[:type].to_sym
+          @last_redraw_at = nil if URGENT_MESSAGE_TYPES.include?(type)
+          public_send(type, worker_process, message) if respond_to?(type)
           redraw(worker_process, suite_run)
         end
 
@@ -51,45 +71,88 @@ module RSpec
         end
 
         def handle_worker_stdout(worker_number, string)
-          @stdout_line.update("STDOUT: [worker #{worker_number}]: #{string}")
+          @stdout_content = "STDOUT: [worker #{worker_number}]: #{sanitize(string)}"
+          force_redraw
         end
 
         def handle_worker_stderr(worker_number, string)
-          @stderr_line.update("STDERR: [worker #{worker_number}]: #{string}")
+          @stderr_content = "STDERR: [worker #{worker_number}]: #{sanitize(string)}"
+          force_redraw
         end
 
         def print_shutdown_banner
-          @shutdown_line.update("Shutting down... (press ctrl-c again to force quit)")
+          @shutdown_content = "Shutting down... (press ctrl-c again to force quit)"
+          force_redraw
+        end
+
+        def print_summary(suite_run, seed:, success:)
+          force_redraw(suite_run)
+          super
         end
 
         private
 
-        def redraw(worker_process, suite_run)
-          update_worker_status_line(worker_process)
-          update_suite_run_line(suite_run)
-          update_failures_line(suite_run)
+        def redraw(worker_process = nil, suite_run = nil)
+          @suite_run = suite_run if suite_run
+          @workers[worker_process.number] = worker_process if worker_process
+          return unless redraw_due?
+
+          render_frame(suite_run)
           @terminal.redraw
           @terminal.scroll_to_bottom
+          @last_redraw_at = monotonic_now
+        end
+
+        def redraw_due?
+          @last_redraw_at.nil? || monotonic_now - @last_redraw_at >= @redraw_interval
+        end
+
+        def monotonic_now
+          Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        end
+
+        def force_redraw(suite_run = @suite_run)
+          @last_redraw_at = nil
+          redraw(nil, nil)
+        end
+
+        # Renders every line from the current formatter state. No per-event
+        # dirtiness tracking: the state is the source of truth and each frame
+        # simply rebuilds the view.
+        def render_frame(suite_run)
+          update_suite_run_line(suite_run) if suite_run
+          update_worker_lines
+          @dots_line.update(@dots_string, redraw: false)
+          update_failures_line(suite_run) if suite_run
+          @stdout_line.update(@stdout_content, redraw: false)
+          @stderr_line.update(@stderr_content, redraw: false)
+          @shutdown_line.update(@shutdown_content, redraw: false)
         end
 
         def dot(text, color)
           @dots_string << colorize(text, color)
-          @dots_line.update(@dots_string, redraw: false)
         end
 
-        def update_worker_status_line(worker_process)
+        def update_worker_lines
+          @worker_lines.each do |number, line|
+            worker = @workers[number]
+            content = worker ? worker_status_content(worker) : ""
+            line.update(content, redraw: false)
+          end
+        end
+
+        def worker_status_content(worker_process)
           status = colorize("Worker #{worker_process.number}: ", :cyan)
           status += if worker_process.status == :shut_down
                       "(finished)"
                     elsif worker_process.status == :terminated
                       colorize("(terminated)", :red)
                     elsif worker_process.current_spec
-                      relative_path(worker_process.current_spec)
+                      sanitize(relative_path(worker_process.current_spec))
                     else
                       "(idle)"
                     end
-
-          @worker_lines[worker_process.number].update(status, redraw: false)
+          status
         end
 
         def update_suite_run_line(suite_run)
@@ -110,16 +173,17 @@ module RSpec
 
           failure_components = []
           failure_components << colorize("Most recent failure:", :red)
-          failure_components << "  #{last_failure.description}"
-          failure_components << "  #{last_failure.location}"
+          failure_components << "  #{sanitize(last_failure.description)}"
+          failure_components << "  #{sanitize(last_failure.location)}"
 
           if last_failure.exception_class || last_failure.message
-            failure_components << "  #{[last_failure.exception_class, visible_chars(last_failure.message)].compact.join(": ")}"
+            detail = [sanitize(last_failure.exception_class), sanitize(last_failure.message)].compact.join(": ")
+            failure_components << "  #{detail}"
           end
 
           if last_failure.backtrace&.any?
             failure_components << "  Backtrace:"
-            last_failure.backtrace.first(10).each { |l| failure_components << "    #{l}" }
+            last_failure.backtrace.first(10).each { |line| failure_components << "    #{sanitize(line)}" }
           end
 
           @last_failure_line.update(failure_components.join("\n"), redraw: false)

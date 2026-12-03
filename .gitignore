@@ -11,3 +11,6 @@
 .rspec_status
 
 Gemfile.lock
+
+.DS_Store
+mise.toml

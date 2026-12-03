@@ -6,21 +6,33 @@ module RSpec
       class Terminal
         include Util::ANSI
 
-        INDENTATION_REGEX = /^(\s+)(.*)$/
-
         class Line
-          attr_reader :content, :truncate
+          attr_reader :content, :truncate, :max_rows
 
-          def initialize(terminal, content, truncate: true, redraw: true)
+          def initialize(terminal, content, truncate: true, redraw: true, max_rows: nil)
             @terminal = terminal
             @truncate = truncate
+            @max_rows = max_rows
+            @content = content
+            @layout = StyledText::TextLayout.new(content, truncate: truncate)
             yield self if block_given?
-            update(content, redraw: redraw)
+            @terminal.redraw if redraw
           end
 
           def update(new_content, redraw: true)
             @content = new_content
+            @layout.replace(new_content)
+
             @terminal.redraw if redraw
+          end
+
+          # max_rows keeps the newest (bottom) rows of a wrapped line. It is
+          # ignored for non-wrapped lines, which always produce at most one row.
+          def rows(width)
+            rows = @layout.rows(width)
+            return rows unless @max_rows
+
+            rows.last(@max_rows)
           end
 
           def to_s
@@ -39,12 +51,12 @@ module RSpec
             yield self if block_given?
           end
 
-          def line(content = "", truncate: true, redraw: true)
-            Line.new(@terminal, content, truncate: truncate, redraw: redraw) { |l| @contents << l }
+          def line(content = "", truncate: true, redraw: true, max_rows: nil)
+            Line.new(@terminal, content, truncate: truncate, redraw: redraw, max_rows: max_rows) { |l| @contents << l }
           end
 
-          def puts(content = "", redraw: true)
-            line(content, truncate: false, redraw: redraw)
+          def puts(content = "", redraw: true, max_rows: nil)
+            line(content, truncate: false, redraw: redraw, max_rows: max_rows)
           end
 
           def box
@@ -79,27 +91,12 @@ module RSpec
         end
 
         def redraw
-          screen_lines = @wrapper_box.lines.flat_map { |line| line.truncate ? truncate_to_tty_width(line.content) : rewrap_to_tty_width(line.content) }
-          @screen_buffer.update(screen_lines.take(tty_height(@output) - 1))
+          width = tty? ? tty_width(@output) : nil
+          rows = @wrapper_box.lines.flat_map { |line| line.rows(width) }
+          @screen_buffer.update(rows.take(tty_height(@output) - 1))
         end
 
         private
-
-        def truncate_to_tty_width(string)
-          return string unless tty?
-
-          split_visible_char_groups(string).take(tty_width(@output)).join
-        end
-
-        def rewrap_to_tty_width(string)
-          return string unless tty?
-
-          string.split("\n").flat_map do |line|
-            indent, body = line.match(INDENTATION_REGEX)&.captures || ["", line]
-            max_width = tty_width(@output) - indent.size
-            split_visible_char_groups(body).each_slice(max_width).map { |chars| "#{indent}#{chars.join}" }
-          end
-        end
 
         def tty?
           @output.tty?
