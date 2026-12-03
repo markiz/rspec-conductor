@@ -6,9 +6,8 @@ module RSpec
       class CI < Text
         DEFAULT_PRINTOUT_INTERVAL = 10
 
-        # @option printout_interval how often a printout happens, in seconds
-        def initialize(printout_interval: DEFAULT_PRINTOUT_INTERVAL, **kwargs)
-          @printout_interval = printout_interval
+        def initialize(args: [], **kwargs)
+          @printout_interval = args[0]&.to_f&.positive? ? args[0].to_f : DEFAULT_PRINTOUT_INTERVAL
           @last_printout = Time.now
 
           super(**kwargs)
