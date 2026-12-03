@@ -4,10 +4,10 @@ module RSpec
   module Conductor
     module Formatters
       class Base
-        def initialize(**_kwargs)
+        def initialize(**kwargs)
         end
 
-        def handle_worker_message(_worker_process, _message, _suite_run)
+        def handle_worker_message(worker_process, message, suite_run)
         end
 
         def print_startup_banner(worker_count:, seed:, spec_files_count:)
