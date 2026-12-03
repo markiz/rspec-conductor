@@ -35,12 +35,7 @@ module RSpec
         @spec_queue = []
 
         formatter_names = opts[:formatters]&.any? ? opts[:formatters] : [default_formatter]
-        formatters = formatter_names.map do |formatter_name|
-          Formatters
-            .registry
-            .fetch(formatter_name) { raise ArgumentError, "unknown formatter #{formatter_name.inspect}" }
-            .new(worker_count: @worker_count, worker_number_offset: @worker_number_offset)
-        end
+        formatters = formatter_names.map { |fn| Formatters.from_cli(fn, worker_count: @worker_count, worker_number_offset: @worker_number_offset) }
         @formatter = Formatters::Splitter.new(formatters)
         @suite_run = SuiteRun.new
 

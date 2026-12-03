@@ -35,6 +35,12 @@ module RSpec
       def self.register(name, klass)
         registry[name] = klass
       end
+
+      def self.from_cli(cli_input, **formatter_kwargs)
+        name, *args = cli_input.split(':')
+        klass = registry.fetch(name) { raise ArgumentError, "unknown formatter #{name.inspect}" }
+        klass.new(**formatter_kwargs, args: args)
+      end
     end
   end
 end
