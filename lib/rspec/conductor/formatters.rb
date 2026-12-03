@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module RSpec
   module Conductor
     # Implementing a custom formatter:
@@ -7,17 +9,27 @@ module RSpec
     #     module RSpec
     #       module Conductor
     #         module Formatters
-    #           class Super < Plain
+    #           class Super < Base
+    #             include Util::ANSI
+    #
+    #             def initialize(args: [], **kwargs)
+    #               @message_prefix = args[0] || ''
+    #             end
+    #
+    #             def handle_worker_message(_worker_process, message, _suite_run)
+    #               public_send(message[:type], message) if respond_to?(message[:type])
+    #             end
+    #
     #             def example_passed(message)
-    #               puts "#{colorize("GREAT SUCCESS:", :green)} #{message[:description]}"
+    #               puts "\#{colorize("\#{@message_prefix}GREAT SUCCESS:", :green)} \#{message[:description]}"
     #             end
     #
     #             def example_failed(message)
-    #               puts "#{colorize("TERRIBLE:", :red)} #{message[:description]}"
+    #               puts "\#{colorize("\#{@message_prefix}FAILURE:", :red)} \#{message[:description]}"
     #             end
     #
-    #             def example_pending
-    #               puts "#{colorize("IGNORED:", :yellow)} #{message[:description]}"
+    #             def example_pending(message)
+    #               puts "\#{colorize("\#{@message_prefix}IGNORED:", :yellow)} \#{message[:description]}"
     #             end
     #           end
     #
@@ -26,7 +38,7 @@ module RSpec
     #       end
     #     end
     #
-    # Then run your suite with `rspec-conductor --require ./spec/ext/super_formatter.rb --formatter super`
+    # Then run your suite with `rspec-conductor --require ./spec/ext/super_formatter.rb --formatter super:GIGA`
     module Formatters
       def self.registry
         @registry ||= {}
