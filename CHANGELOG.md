@@ -1,3 +1,8 @@
+## [1.1.1] - TBD
+
+- Support multiple formatters:
+  - Can now use multiple formatters when running the suite: `rspec-conductor --formatter plain --formatter custom`
+
 ## [1.1.0] - 2026-12-02
 
 - Updates to the rake tasks:
