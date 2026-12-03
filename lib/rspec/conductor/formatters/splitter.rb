@@ -8,6 +8,8 @@ module RSpec
           @formatters = formatters
         end
 
+        private
+
         def method_missing(method, *args, **kwargs, &block)
           @formatters.each do |f|
             if kwargs.empty? # ruby2.6 compat
