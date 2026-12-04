@@ -1,4 +1,4 @@
-## [1.1.1] - TBD
+## [1.1.1] - 2026-12-04
 
 - Support multiple formatters:
   - Can now use multiple formatters when running the suite: `rspec-conductor --formatter plain --formatter custom`
