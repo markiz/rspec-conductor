@@ -11,6 +11,7 @@ module RSpec
         offset: 0,
         first_is_1: Conductor.default_first_is_1?,
         seed: nil,
+        no_shuffle: false,
         fail_fast_after: nil,
         formatters: [],
         verbose: false,
@@ -95,6 +96,10 @@ module RSpec
             @conductor_options[:seed] = n
           end
 
+          opts.on("--no-shuffle", "Disable spec shuffling") do
+            @conductor_options[:no_shuffle] = true
+          end
+
           opts.on("--fail-fast-after NUM", Integer, "Fail the run after a certain number of failed specs") do |n|
             @conductor_options[:fail_fast_after] = n
           end
@@ -141,6 +146,7 @@ module RSpec
           postfork_require: @conductor_options[:postfork_require],
           first_is_1: @conductor_options[:first_is_1],
           seed: @conductor_options[:seed],
+          no_shuffle: @conductor_options[:no_shuffle],
           fail_fast_after: @conductor_options[:fail_fast_after],
           rspec_args: @rspec_args,
           formatters: @conductor_options[:formatters],
