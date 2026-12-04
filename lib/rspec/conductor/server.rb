@@ -12,6 +12,7 @@ module RSpec
       # @option postfork_require [String, Symbol] File required after forking
       # @option first_is_1 [Boolean] TEST_ENV_NUMBER for the first worker is "1" instead of ""
       # @option seed [Integer] Set a predefined starting seed
+      # @option no_shuffle [Boolean] do not shuffle the spec files
       # @option fail_fast_after [Integer, NilClass] Shut down the workers after a certain number of failures
       # @option formatters [Array<String>] List of formatters to use
       # @option verbose [Boolean] Use especially verbose output
@@ -24,6 +25,7 @@ module RSpec
         @postfork_require = opts.fetch(:postfork_require, nil)
         @first_is_1 = opts.fetch(:first_is_1, Conductor.default_first_is_1?)
         @seed = opts[:seed] || (Random.new_seed % MAX_SEED)
+        @no_shuffle = opts[:no_shuffle]
         @fail_fast_after = opts.fetch(:fail_fast_after, nil)
         @display_retry_backtraces = opts.fetch(:display_retry_backtraces, false)
         @print_slowest_count = opts.fetch(:print_slowest_count, nil)
@@ -98,7 +100,8 @@ module RSpec
 
         all_files_to_run = config.files_to_run
         slowest_to_run = slowest_files_sorted & all_files_to_run
-        rest_to_run = (all_files_to_run - slowest_to_run).shuffle(random: Random.new(@seed))
+        rest_to_run = all_files_to_run - slowest_to_run
+        rest_to_run = rest_to_run.shuffle(random: Random.new(@seed)) unless @no_shuffle
 
         debug "Running #{slowest_to_run} files first, the rest are shuffled randomly: #{rest_to_run}"
         slowest_to_run + rest_to_run

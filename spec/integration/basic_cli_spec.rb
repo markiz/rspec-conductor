@@ -54,6 +54,19 @@ describe "basic cli" do
   }
 
   include_examples "CLI scenario", {
+    name: "--no-shuffle option keeps spec files in the order given",
+    specs: {
+      "a_spec.rb" => 'RSpec.describe("A") { it("passes") { expect(true).to be(true) } }',
+      "b_spec.rb" => 'RSpec.describe("B") { it("passes") { expect(true).to be(true) } }',
+      "c_spec.rb" => 'RSpec.describe("C") { it("passes") { expect(true).to be(true) } }'
+    },
+    # Seed 1 shuffles these explicit args to c, b, a when shuffling is enabled.
+    args: ["-w", "1", "--verbose", "-s", "1", "--no-shuffle", "c_spec.rb", "a_spec.rb", "b_spec.rb"],
+    expect_exit: 0,
+    expect_output: /Assigning .*c_spec\.rb to worker 1.*Assigning .*a_spec\.rb to worker 1.*Assigning .*b_spec\.rb to worker 1/m
+  }
+
+  include_examples "CLI scenario", {
     name: "--print-slowest param",
     specs: {
       "a_spec.rb" => "RSpec.describe('test --print-slowest') {\n it('works') { expect(true).to be(true) }\n it('fails') { expect(false).to be(true) }\n xit('pending') { expect(false).to be(true) } }"
