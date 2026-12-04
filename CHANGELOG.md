@@ -1,3 +1,5 @@
+## [1.1.2] - TBD
+
 ## [1.1.1] - 2026-12-04
 
 - Support multiple formatters:
