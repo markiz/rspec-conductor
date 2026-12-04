@@ -13,7 +13,7 @@ module RSpec
       # @option first_is_1 [Boolean] TEST_ENV_NUMBER for the first worker is "1" instead of ""
       # @option seed [Integer] Set a predefined starting seed
       # @option fail_fast_after [Integer, NilClass] Shut down the workers after a certain number of failures
-      # @option formatter [String] Use a certain formatter
+      # @option formatters [Array<String>] List of formatters to use
       # @option verbose [Boolean] Use especially verbose output
       # @option display_retry_backtraces [Boolean] Display backtraces for specs retried via rspec-retry
       # @option print_slowest_count [Integer] Print slowest specs in the end of the suite
@@ -33,10 +33,10 @@ module RSpec
         @rspec_args = rspec_args
         @worker_processes = []
         @spec_queue = []
-        formatter = opts[:formatter] ||
-                    ((!@verbose && Formatters::Fancy.recommended?) ? 'fancy' : 'plain')
-        @formatter = Formatters.registry.fetch(formatter) { raise ArgumentError, "unknown formatter #{formatter.inspect}" }
-                               .new(worker_count: @worker_count, worker_number_offset: @worker_number_offset)
+
+        formatter_names = opts[:formatters]&.any? ? opts[:formatters] : [default_formatter]
+        formatters = formatter_names.map { |fn| Formatters.from_cli(fn, worker_count: @worker_count, worker_number_offset: @worker_number_offset) }
+        @formatter = Formatters::Splitter.new(formatters)
         @suite_run = SuiteRun.new
 
         Dir.chdir(Conductor.root)
@@ -259,6 +259,12 @@ module RSpec
         return unless @verbose
 
         @formatter.print_debug("[conductor] #{Util::StringUtils.convert_to_safe_utf8(message)}")
+      end
+
+      def default_formatter
+        return 'plain' if @verbose
+
+        Formatters::Fancy.recommended? ? 'fancy' : 'plain'
       end
     end
   end

@@ -12,6 +12,7 @@ module RSpec
         first_is_1: Conductor.default_first_is_1?,
         seed: nil,
         fail_fast_after: nil,
+        formatters: [],
         verbose: false,
         display_retry_backtraces: false,
         prefork_require: 'config/application.rb',
@@ -99,7 +100,7 @@ module RSpec
           end
 
           opts.on("--formatter FORMATTER", String, "Use a certain formatter") do |f|
-            @conductor_options[:formatter] = f
+            @conductor_options[:formatters] << f
           end
 
           opts.on("--display-retry-backtraces", "Display retried exception backtraces") do
@@ -142,7 +143,7 @@ module RSpec
           seed: @conductor_options[:seed],
           fail_fast_after: @conductor_options[:fail_fast_after],
           rspec_args: @rspec_args,
-          formatter: @conductor_options[:formatter],
+          formatters: @conductor_options[:formatters],
           display_retry_backtraces: @conductor_options[:display_retry_backtraces],
           print_slowest_count: @conductor_options[:print_slowest_count],
           example_status_persistence_path: @conductor_options[:example_status_persistence_path],

@@ -1,3 +1,9 @@
+## [1.1.1] - TBD
+
+- Support multiple formatters:
+  - Can now use multiple formatters when running the suite: `rspec-conductor --formatter plain --formatter custom`
+  - Add a simple way to pass positional cli arguments to custom formatters: `rspec-conductor --formatter custom:some_arg1:some_arg2`
+
 ## [1.1.0] - 2026-12-02
 
 - Updates to the rake tasks:
